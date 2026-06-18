@@ -1,0 +1,36 @@
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from app.config import settings
+from app.database import Base, engine
+from app.routers import assets, auth, games, generation
+
+
+def create_app() -> FastAPI:
+    Path(settings.storage_root).mkdir(parents=True, exist_ok=True)
+    Base.metadata.create_all(bind=engine)
+    app = FastAPI(title="GameWeb MVP")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.frontend_origin],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.mount("/assets", StaticFiles(directory=settings.storage_root), name="assets")
+    app.include_router(auth.router)
+    app.include_router(games.router)
+    app.include_router(generation.router)
+    app.include_router(assets.router)
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()

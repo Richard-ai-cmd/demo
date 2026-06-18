@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+<rect width="640" height="360" fill="#101820"/>
+<circle cx="520" cy="80" r="96" fill="#e8b86d" opacity=".9"/>
+<path d="M0 280 C140 210 230 330 370 260 S560 190 640 250 V360 H0Z" fill="#f4efe4"/>
+<text x="42" y="92" font-size="44" font-family="Arial" font-weight="700" fill="#ffffff">Knowledge Quiz</text>
+<text x="44" y="136" font-size="22" font-family="Arial" fill="#c9d4df">quiz</text>
+</svg>
