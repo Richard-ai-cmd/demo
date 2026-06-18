@@ -388,6 +388,18 @@ progress {
   border: 2px solid var(--ink);
 }
 
+.asset-list {
+  margin: 0;
+  padding: 12px 12px 12px 30px;
+  background: #fff;
+  border: 2px solid var(--ink);
+}
+
+.asset-list a {
+  font-weight: 900;
+  text-decoration: underline;
+}
+
 .play-page {
   min-height: calc(100vh - 68px);
   display: grid;

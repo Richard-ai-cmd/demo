@@ -20,3 +20,7 @@ export function register(email: string, password: string, display_name: string) 
 export function me() {
   return apiFetch<User>("/api/auth/me");
 }
+
+export function logout() {
+  return apiFetch<{ message: string }>("/api/auth/logout", { method: "POST" });
+}

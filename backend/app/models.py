@@ -109,4 +109,5 @@ class UploadedAsset(Base):
     file_name: Mapped[str] = mapped_column(String)
     file_type: Mapped[str] = mapped_column(String)
     file_url: Mapped[str] = mapped_column(String)
+    storage_path: Mapped[str] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

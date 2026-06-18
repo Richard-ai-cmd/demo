@@ -37,3 +37,10 @@ test("create page submits a prompt and displays succeeded task", async () => {
   await waitFor(() => expect(screen.getByText("Status: succeeded")).toBeInTheDocument());
   expect(screen.getByText("Play generated game")).toBeInTheDocument();
 });
+
+test("create page blocks unauthenticated users", () => {
+  localStorage.clear();
+  history.pushState({}, "", "/create");
+  render(<App />);
+  expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
+});

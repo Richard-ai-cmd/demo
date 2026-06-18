@@ -34,3 +34,30 @@ def test_create_generation_task_requires_login(client):
         json={"prompt": "make a clicker", "title": "No Auth", "tags": ["Arcade"]},
     )
     assert response.status_code == 401
+
+
+def test_create_generation_task_attaches_uploaded_assets(client):
+    token = auth_token(client)
+    upload = client.post(
+        "/api/assets/upload",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": ("sprite.txt", b"sprite-data", "text/plain")},
+    )
+    assert upload.status_code == 200
+    asset_id = upload.json()["id"]
+
+    response = client.post(
+        "/api/generation-tasks",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "prompt": "make a click game using the uploaded sprite",
+            "title": "Asset Clicker",
+            "tags": ["Arcade"],
+            "asset_ids": [asset_id],
+        },
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["status"] == "succeeded"
+    assert "Assets attached" in body["logs"]

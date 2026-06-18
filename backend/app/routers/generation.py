@@ -16,7 +16,7 @@ def create_task(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return create_generation_task(db, current_user, payload.prompt, payload.title, payload.tags)
+    return create_generation_task(db, current_user, payload.prompt, payload.title, payload.tags, payload.asset_ids)
 
 
 @router.get("/{task_id}", response_model=GenerationTaskResponse)

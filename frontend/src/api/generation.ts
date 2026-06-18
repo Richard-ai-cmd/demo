@@ -10,7 +10,7 @@ export type GenerationTask = {
   error_message: string | null;
 };
 
-export function createGenerationTask(payload: { prompt: string; title?: string; tags: string[] }) {
+export function createGenerationTask(payload: { prompt: string; title?: string; tags: string[]; asset_ids?: string[] }) {
   return apiFetch<GenerationTask>("/api/generation-tasks", {
     method: "POST",
     body: JSON.stringify(payload)

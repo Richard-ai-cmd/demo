@@ -62,6 +62,7 @@ class GenerationTaskCreate(BaseModel):
     prompt: str
     title: str | None = None
     tags: list[str] = []
+    asset_ids: list[str] = []
     difficulty: str | None = None
 
 

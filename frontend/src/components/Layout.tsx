@@ -1,10 +1,12 @@
 import { Gamepad2, LogIn, PlusCircle } from "lucide-react";
 import { Link } from "react-router-dom";
+import { logout as logoutRequest } from "../api/auth";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const isLoggedIn = Boolean(localStorage.getItem("access_token"));
 
   function logout() {
+    logoutRequest().catch(() => undefined);
     localStorage.removeItem("access_token");
     location.href = "/";
   }
