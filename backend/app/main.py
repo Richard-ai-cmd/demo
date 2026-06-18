@@ -13,9 +13,10 @@ def create_app() -> FastAPI:
     Path(settings.storage_root).mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
     app = FastAPI(title="GameWeb MVP")
+    frontend_origins = sorted({settings.frontend_origin, "http://localhost:5173", "http://127.0.0.1:5173"})
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings.frontend_origin],
+        allow_origins=frontend_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
