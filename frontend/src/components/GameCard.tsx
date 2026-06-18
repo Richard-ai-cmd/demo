@@ -2,6 +2,11 @@ import { Play, Tags } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { GameListItem } from "../api/games";
 
+function formatPublishedAt(value: string | null) {
+  if (!value) return "Published date unavailable";
+  return `Published ${new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+}
+
 export function GameCard({ game }: { game: GameListItem }) {
   return (
     <article className="game-card">
@@ -13,6 +18,7 @@ export function GameCard({ game }: { game: GameListItem }) {
         </div>
         <h2>{game.title}</h2>
         <p>{game.description}</p>
+        <p className="published-line">{formatPublishedAt(game.published_at)}</p>
         <div className="tag-row">
           {game.tags.map((tag) => <span key={tag}>{tag}</span>)}
         </div>

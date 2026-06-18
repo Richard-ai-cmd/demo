@@ -1,7 +1,7 @@
 import { Wand2 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { UploadedAsset, uploadAsset } from "../api/assets";
-import { createGenerationTask, GenerationTask } from "../api/generation";
+import { createGenerationTask, GenerationTask, retryGenerationTask } from "../api/generation";
 import { TaskProgress } from "../components/TaskProgress";
 
 export function CreatePage() {
@@ -39,6 +39,15 @@ export function CreatePage() {
     setTask(result);
   }
 
+  async function onRetry(taskId: string) {
+    setError("");
+    try {
+      setTask(await retryGenerationTask(taskId));
+    } catch {
+      setError("Retry failed.");
+    }
+  }
+
   return (
     <main className="page create-page">
       <section className="create-copy">
@@ -59,7 +68,7 @@ export function CreatePage() {
         {error && <p role="alert" className="error-text">{error}</p>}
         <button className="primary-button" type="submit"><Wand2 size={16} />Generate</button>
       </form>
-      {task && <TaskProgress task={task} />}
+      {task && <TaskProgress task={task} onRetry={onRetry} />}
     </main>
   );
 }

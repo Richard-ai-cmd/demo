@@ -15,7 +15,7 @@ beforeEach(() => {
         play_url: "/assets/games/game-1/index.html",
         tags: ["Arcade"],
         play_count: 3,
-        published_at: null
+        published_at: "2026-06-18T09:30:00Z"
       }]
     })
   })));
@@ -29,4 +29,5 @@ test("home renders games returned by the api", async () => {
   render(<App />);
   await waitFor(() => expect(screen.getByText("Star Clicker")).toBeInTheDocument());
   expect(screen.getAllByText("Arcade").length).toBeGreaterThan(0);
+  expect(screen.getByText(/Published/)).toHaveTextContent("Published");
 });

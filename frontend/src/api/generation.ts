@@ -20,3 +20,7 @@ export function createGenerationTask(payload: { prompt: string; title?: string; 
 export function getGenerationTask(id: string) {
   return apiFetch<GenerationTask>(`/api/generation-tasks/${id}`);
 }
+
+export function retryGenerationTask(id: string) {
+  return apiFetch<GenerationTask>(`/api/generation-tasks/${id}/retry`, { method: "POST" });
+}
