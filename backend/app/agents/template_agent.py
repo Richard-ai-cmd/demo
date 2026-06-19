@@ -1,18 +1,16 @@
 import json
 from dataclasses import dataclass
-from pathlib import Path
 
 from app.agents.templates.clicker import render_clicker
 from app.agents.templates.dodger import render_dodger
 from app.agents.templates.quiz import render_quiz
-from app.config import settings
 
 
 @dataclass
 class BundleResult:
-    play_url: str
-    manifest_url: str
-    cover_url: str
+    template: str
+    manifest: dict
+    files: dict[str, bytes]
 
 
 def select_template(prompt: str) -> str:
@@ -24,12 +22,28 @@ def select_template(prompt: str) -> str:
     return "clicker"
 
 
-def render_template(template: str, title: str, prompt: str) -> str:
+def asset_gallery_html(assets: list[dict] | None) -> str:
+    image_assets = [
+        asset for asset in assets or []
+        if str(asset.get("file_type", "")).startswith("image/") and asset.get("bundle_path")
+    ]
+    if not image_assets:
+        return ""
+    figures = []
+    for asset in image_assets[:3]:
+        alt = str(asset.get("file_name") or "Uploaded game asset")
+        src = str(asset["bundle_path"])
+        figures.append(f'<figure class="asset-card"><img src="{src}" alt="{alt}"><figcaption>{alt}</figcaption></figure>')
+    return '<section class="asset-gallery" aria-label="Uploaded game assets">' + "".join(figures) + "</section>"
+
+
+def render_template(template: str, title: str, prompt: str, assets: list[dict] | None = None) -> str:
+    asset_html = asset_gallery_html(assets)
     if template == "quiz":
-        return render_quiz(title, prompt)
+        return render_quiz(title, prompt, asset_html)
     if template == "dodger":
-        return render_dodger(title, prompt)
-    return render_clicker(title, prompt)
+        return render_dodger(title, prompt, asset_html)
+    return render_clicker(title, prompt, asset_html)
 
 
 def cover_svg(title: str, template: str) -> str:
@@ -43,25 +57,62 @@ def cover_svg(title: str, template: str) -> str:
 </svg>"""
 
 
+def generated_catalog_description(title: str, template: str, tags: list[str]) -> str:
+    tag_text = ", ".join(tags[:2]) if tags else "HTML5"
+    if template == "quiz":
+        return f"{title} is a compact {tag_text} quiz game with quick rounds, instant feedback, and a clean browser-first flow."
+    if template == "dodger":
+        return f"{title} is a fast {tag_text} dodging game built around tight movement, rising pressure, and replayable score chasing."
+    if template == "llm-generated":
+        return f"{title} is a generated {tag_text} browser game with custom rules, playable controls, and a self-contained HTML5 build."
+    return f"{title} is a focused {tag_text} clicker game with simple controls, escalating score goals, and immediate arcade feedback."
+
+
 def generate_game_bundle(
-    storage_root: str,
     game_id: str,
     title: str,
     prompt: str,
     tags: list[str],
+    assets: list[dict] | None = None,
 ) -> BundleResult:
     template = select_template(prompt)
-    root = Path(storage_root) / "games" / game_id
-    root.mkdir(parents=True, exist_ok=True)
-    (root / "index.html").write_text(render_template(template, title, prompt), encoding="utf-8")
-    (root / "metadata.json").write_text(
-        json.dumps({"id": game_id, "title": title, "template": template, "tags": tags}, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    (root / "cover.svg").write_text(cover_svg(title, template), encoding="utf-8")
-    base = settings.public_asset_base_url.rstrip("/")
+    index_html = render_template(template, title, prompt, assets).encode("utf-8")
+    cover = cover_svg(title, template).encode("utf-8")
+    manifest = {
+        "schema_version": "gameweb.bundle.v1",
+        "id": game_id,
+        "title": title,
+        "description": generated_catalog_description(title, template, tags),
+        "template": template,
+        "tags": tags,
+        "entrypoint": "index.html",
+        "files": ["index.html", "metadata.json", "cover.svg"],
+        "storage": {},
+        "agent": {
+            "mode": "template-agent",
+            "template": template,
+            "steps": ["content-review", "template-selection", "bundle-render", "manifest-write", "publish"],
+        },
+        "safety": {
+            "status": "passed",
+            "checks": ["template-only-output", "iframe-sandbox-required", "asset-allowlist"],
+        },
+        "cost": {
+            "currency": "USD",
+            "estimated_tokens": max(64, len(prompt.split()) * 12),
+            "estimated_usd": 0.0,
+        },
+        "version": {
+            "number": 1,
+            "remix_of": None,
+        },
+        "assets": assets or [],
+    }
     return BundleResult(
-        play_url=f"{base}/games/{game_id}/index.html",
-        manifest_url=f"{base}/games/{game_id}/metadata.json",
-        cover_url=f"{base}/games/{game_id}/cover.svg",
+        template=template,
+        manifest=manifest,
+        files={
+            "index.html": index_html,
+            "cover.svg": cover,
+        },
     )

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sqlalchemy import StaticPool, create_engine
+from sqlalchemy import Engine, StaticPool, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import settings
@@ -27,3 +27,29 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def ensure_sqlite_schema_compatibility(target_engine: Engine = engine) -> None:
+    if target_engine.dialect.name != "sqlite":
+        return
+
+    inspector = inspect(target_engine)
+    if "generation_tasks" not in inspector.get_table_names():
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("generation_tasks")}
+    statements = []
+    if "artifact_manifest" not in columns:
+        statements.append("ALTER TABLE generation_tasks ADD COLUMN artifact_manifest TEXT NOT NULL DEFAULT '{}'")
+    if "title" not in columns:
+        statements.append("ALTER TABLE generation_tasks ADD COLUMN title VARCHAR")
+    if "input_tags" not in columns:
+        statements.append("ALTER TABLE generation_tasks ADD COLUMN input_tags TEXT NOT NULL DEFAULT '[]'")
+    if "input_asset_ids" not in columns:
+        statements.append("ALTER TABLE generation_tasks ADD COLUMN input_asset_ids TEXT NOT NULL DEFAULT '[]'")
+    if not statements:
+        return
+
+    with target_engine.begin() as connection:
+        for statement in statements:
+            connection.execute(text(statement))

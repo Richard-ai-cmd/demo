@@ -1,12 +1,11 @@
-from pathlib import Path
-
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import UploadedAsset, User
+from app.storage.object_storage import ObjectStorage
 
 router = APIRouter(prefix="/api/assets", tags=["assets"])
 
@@ -17,16 +16,23 @@ async def upload_asset(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    user_dir = Path(settings.storage_root) / "uploads" / current_user.id
-    user_dir.mkdir(parents=True, exist_ok=True)
-    target = user_dir / Path(file.filename or "asset.bin").name
-    target.write_bytes(await file.read())
+    content_type = file.content_type or "application/octet-stream"
+    allowed_types = {item.strip() for item in settings.allowed_asset_content_types.split(",") if item.strip()}
+    if content_type not in allowed_types:
+        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Unsupported asset type")
+
+    content = await file.read()
+    if len(content) > settings.max_asset_upload_bytes:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Asset exceeds size limit")
+
+    safe_name = (file.filename or "asset.bin").split("/")[-1].split("\\")[-1]
+    stored = ObjectStorage().put_object(f"uploads/{current_user.id}/{safe_name}", content, content_type)
     asset = UploadedAsset(
         user_id=current_user.id,
-        file_name=target.name,
-        file_type=file.content_type or "application/octet-stream",
-        file_url=f"{settings.public_asset_base_url.rstrip('/')}/uploads/{current_user.id}/{target.name}",
-        storage_path=str(target),
+        file_name=safe_name,
+        file_type=content_type,
+        file_url=stored.url,
+        storage_path=stored.key,
     )
     db.add(asset)
     db.commit()
