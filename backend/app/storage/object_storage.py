@@ -2,6 +2,7 @@ import json
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+import shutil
 
 from app.config import settings
 
@@ -106,6 +107,43 @@ class ObjectStorage:
         if not target.exists() or not target.is_file():
             return None
         return target.read_bytes()
+
+    def delete_object(self, key: str) -> None:
+        normalized_key = key.replace("\\", "/").lstrip("/")
+        if not normalized_key:
+            return
+        if self.minio_client is not None:
+            self.minio_client.remove_object(self.bucket, normalized_key)
+            return
+        bucket_root = (self.root / self.bucket).resolve()
+        target = (bucket_root / normalized_key).resolve()
+        try:
+            target.relative_to(bucket_root)
+        except ValueError:
+            return
+        if target.is_file():
+            target.unlink()
+
+    def delete_prefix(self, prefix: str) -> None:
+        normalized_prefix = prefix.replace("\\", "/").lstrip("/")
+        if not normalized_prefix:
+            return
+        if not normalized_prefix.endswith("/"):
+            normalized_prefix = f"{normalized_prefix}/"
+        if self.minio_client is not None:
+            for item in self.minio_client.list_objects(self.bucket, prefix=normalized_prefix, recursive=True):
+                object_name = getattr(item, "object_name", None)
+                if object_name:
+                    self.minio_client.remove_object(self.bucket, object_name)
+            return
+        bucket_root = (self.root / self.bucket).resolve()
+        target = (bucket_root / normalized_prefix).resolve()
+        try:
+            target.relative_to(bucket_root)
+        except ValueError:
+            return
+        if target.is_dir():
+            shutil.rmtree(target)
 
     def publish_game_bundle(self, game_id: str, bundle) -> PublishedArtifact:
         objects = {

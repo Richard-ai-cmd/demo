@@ -7,6 +7,7 @@ import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlayPage } from "./pages/PlayPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { SavedPage } from "./pages/SavedPage";
 
 export function App() {
   return (
@@ -19,6 +20,7 @@ export function App() {
           <Route path="/games/:id" element={<GameDetailPage />} />
           <Route path="/play/:id" element={<PlayPage />} />
           <Route path="/create" element={<ProtectedRoute><CreatePage /></ProtectedRoute>} />
+          <Route path="/saved" element={<ProtectedRoute><SavedPage /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>

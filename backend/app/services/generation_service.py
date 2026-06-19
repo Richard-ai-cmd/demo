@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.agents.game_generator import build_game_bundle
 from app.database import SessionLocal
-from app.models import Game, GenerationTask, Tag, UploadedAsset, User
+from app.models import Favorite, Game, GenerationTask, Like, Tag, UploadedAsset, User
 from app.storage.object_storage import ObjectStorage
 
 
@@ -79,6 +79,55 @@ def agent_log(agent: str, phase: str, status: str, message: str, detail: str | N
 
 def dump_logs(logs: list[dict[str, str]]) -> str:
     return json.dumps(logs, ensure_ascii=False)
+
+
+def parse_manifest(value: str | None) -> dict:
+    if not value:
+        return {}
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def artifact_keys_from_manifest(manifest: dict) -> set[str]:
+    storage = manifest.get("storage") if isinstance(manifest, dict) else None
+    objects = storage.get("objects") if isinstance(storage, dict) else None
+    if not isinstance(objects, dict):
+        return set()
+    keys: set[str] = set()
+    for object_info in objects.values():
+        if isinstance(object_info, dict):
+            key = object_info.get("key")
+            if isinstance(key, str) and key.strip():
+                keys.add(key.strip())
+    return keys
+
+
+def delete_generation_artifacts(task: GenerationTask, storage: ObjectStorage | None = None) -> None:
+    object_storage = storage or ObjectStorage()
+    for key in artifact_keys_from_manifest(parse_manifest(task.artifact_manifest)):
+        object_storage.delete_object(key)
+    object_storage.delete_prefix(f"games/{task.id}/")
+
+
+def delete_generated_game_rows(db: Session, game: Game) -> None:
+    db.query(Like).filter(Like.game_id == game.id).delete(synchronize_session=False)
+    db.query(Favorite).filter(Favorite.game_id == game.id).delete(synchronize_session=False)
+    game.tags.clear()
+    db.delete(game)
+
+
+def delete_generation_task_history(db: Session, task: GenerationTask) -> None:
+    result_game = db.get(Game, task.result_game_id) if task.result_game_id else None
+    if result_game is None:
+        result_game = db.query(Game).filter(Game.source_task_id == task.id).first()
+    delete_generation_artifacts(task)
+    if result_game is not None:
+        delete_generated_game_rows(db, result_game)
+    db.delete(task)
+    db.commit()
 
 
 def create_generation_task(

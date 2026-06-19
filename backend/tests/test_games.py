@@ -1,8 +1,11 @@
 from datetime import datetime
+from pathlib import Path
 
+from app.config import settings
 from app.database import SessionLocal
 from app.models import Favorite, Game, GenerationTask, Tag, User
 from app.services.auth_service import hash_password
+from app.storage.object_storage import ObjectStorage
 
 
 def seed_game(status="published", author_email="author@example.com", title="Click Star", tag_name="Arcade"):
@@ -270,6 +273,35 @@ def test_author_can_delete_own_game(client):
     assert client.get("/api/games").json()["items"] == []
     assert client.get("/api/games/mine", headers=headers).json()["items"] == []
     assert client.get(f"/api/games/{game_id}", headers=headers).status_code == 404
+
+
+def test_author_delete_game_removes_artifact_storage_but_keeps_history(client):
+    game_id = seed_game_with_task()
+    headers = {"Authorization": f"Bearer {author_token_for_seeded_game(client)}"}
+    db = SessionLocal()
+    try:
+        game = db.get(Game, game_id)
+        task = db.query(GenerationTask).filter(GenerationTask.result_game_id == game_id).first()
+        task_id = game.source_task_id or task.id
+    finally:
+        db.close()
+    ObjectStorage().put_object(f"games/{task_id}/index.html", b"html", "text/html")
+    ObjectStorage().put_object(f"games/{task_id}/cover.svg", b"svg", "image/svg+xml")
+    index_path = Path(settings.storage_root) / settings.object_storage_bucket / "games" / task_id / "index.html"
+    cover_path = Path(settings.storage_root) / settings.object_storage_bucket / "games" / task_id / "cover.svg"
+    assert index_path.exists()
+    assert cover_path.exists()
+
+    deleted = client.delete(f"/api/games/{game_id}", headers=headers)
+
+    assert deleted.status_code == 204
+    assert not index_path.exists()
+    assert not cover_path.exists()
+    db = SessionLocal()
+    try:
+        assert db.query(GenerationTask).filter(GenerationTask.id == task_id).first() is not None
+    finally:
+        db.close()
 
 
 def test_publish_actions_reject_non_author(client):
