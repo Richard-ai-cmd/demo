@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import Favorite, Game, GenerationTask, Like, Tag, User
 from app.schemas import GameDetailResponse, GameListItem
+from app.services.generation_service import delete_generation_artifacts
 from app.storage.object_storage import ObjectStorage
 
 
@@ -187,6 +188,14 @@ def delete_user_game(db: Session, game_id: str, user: User) -> None:
         raise ValueError("Game not found")
     if game.author_id != user.id:
         raise PermissionError("Only the author can delete this game")
+    source_task = db.get(GenerationTask, game.source_task_id) if game.source_task_id else None
+    if source_task is None:
+        source_task = db.query(GenerationTask).filter(GenerationTask.result_game_id == game.id).first()
+    if source_task is not None:
+        delete_generation_artifacts(source_task)
+        source_task.result_game_id = None
+    elif game.source_task_id:
+        ObjectStorage().delete_prefix(f"games/{game.source_task_id}/")
     db.query(Like).filter(Like.game_id == game_id).delete(synchronize_session=False)
     db.query(Favorite).filter(Favorite.game_id == game_id).delete(synchronize_session=False)
     game.tags.clear()

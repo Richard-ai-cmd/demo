@@ -12,6 +12,10 @@ export function RegisterPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (!email.trim() || !displayName.trim() || !password.trim()) {
+      setError("Email, display name, and password are required.");
+      return;
+    }
     try {
       await register(email, password, displayName);
       navigate("/login");

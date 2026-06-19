@@ -6,7 +6,12 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import Game, GenerationTask, User
 from app.schemas import GenerationTaskCreate, GenerationTaskListResponse, GenerationTaskResponse
-from app.services.generation_service import create_generation_task, enqueue_generation_task, parse_json_list
+from app.services.generation_service import (
+    create_generation_task,
+    delete_generation_task_history,
+    enqueue_generation_task,
+    parse_json_list,
+)
 
 router = APIRouter(prefix="/api/generation-tasks", tags=["generation"])
 
@@ -72,8 +77,7 @@ def delete_task(task_id: str, current_user: User = Depends(get_current_user), db
     task = db.get(GenerationTask, task_id)
     if task is None or task.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Task not found")
-    db.delete(task)
-    db.commit()
+    delete_generation_task_history(db, task)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

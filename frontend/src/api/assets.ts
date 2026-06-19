@@ -1,4 +1,5 @@
 import { API_BASE_URL, getToken } from "./client";
+import { createResponseError } from "./errors";
 
 export type UploadedAsset = {
   id: string;
@@ -17,7 +18,7 @@ export async function uploadAsset(file: File) {
     body: form
   });
   if (!response.ok) {
-    throw new Error(await response.text());
+    throw await createResponseError(response);
   }
   return response.json() as Promise<UploadedAsset>;
 }

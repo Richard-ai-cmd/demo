@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import time
 
 
@@ -293,6 +294,39 @@ def test_generation_task_history_can_delete_own_task(client):
     assert history.json()["items"] == []
     detail = client.get(f"/api/generation-tasks/{task_id}", headers={"Authorization": f"Bearer {token}"})
     assert detail.status_code == 404
+
+
+def test_generation_task_history_delete_removes_artifacts_and_generated_game(client):
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.models import Game, GenerationTask
+
+    token = auth_token(client)
+    response = client.post(
+        "/api/generation-tasks",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"prompt": "make a disposable bundle", "title": "Disposable Bundle", "tags": ["Arcade"]},
+    )
+    assert response.status_code == 201
+    task = wait_for_task(client, token, response.json()["id"])
+    task_id = task["id"]
+    game_id = task["result_game_id"]
+    index_path = Path(settings.storage_root) / settings.object_storage_bucket / "games" / task_id / "index.html"
+    cover_path = Path(settings.storage_root) / settings.object_storage_bucket / "games" / task_id / "cover.svg"
+    assert index_path.exists()
+    assert cover_path.exists()
+
+    deleted = client.delete(f"/api/generation-tasks/{task_id}", headers={"Authorization": f"Bearer {token}"})
+
+    assert deleted.status_code == 204
+    assert not index_path.exists()
+    assert not cover_path.exists()
+    db = SessionLocal()
+    try:
+        assert db.get(GenerationTask, task_id) is None
+        assert db.get(Game, game_id) is None
+    finally:
+        db.close()
 
 
 def test_generation_task_history_delete_rejects_other_users(client):

@@ -1,10 +1,21 @@
 __pycache__/
 .pytest_cache/
 *.pyc
+
+# Local environment and virtualenvs
+/.env
+/backend/.env
 .venv/
-data/
-storage/games/
-storage/uploads/
+backend/.venv/
+
+# Runtime caches and local-only storage
+/.runtime/
+/backend/data/
+/storage/
+/backend/storage/
+/minio-data/.minio.sys/tmp/
+
+# Frontend dependencies and build output
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/

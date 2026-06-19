@@ -1,4 +1,4 @@
-import { Gamepad2, LogIn, PlusCircle } from "lucide-react";
+import { BookmarkCheck, Gamepad2, LogIn, PlusCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { logout as logoutRequest } from "../api/auth";
 
@@ -22,7 +22,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <Link to="/">Home</Link>
           <Link className="nav-action" to="/create"><PlusCircle size={16} />Create</Link>
           {isLoggedIn ? (
-            <button className="ghost-button" onClick={logout}>Logout</button>
+            <>
+              <Link className="nav-action" to="/saved"><BookmarkCheck size={16} />Saved</Link>
+              <button className="ghost-button" onClick={logout}>Logout</button>
+            </>
           ) : (
             <Link className="nav-action" to="/login"><LogIn size={16} />Login</Link>
           )}

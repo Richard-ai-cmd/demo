@@ -23,6 +23,14 @@ class FakeMinioClient:
     def get_object(self, bucket_name, object_name):
         return FakeMinioObject(self.objects[(bucket_name, object_name)])
 
+    def list_objects(self, bucket_name, prefix, recursive):
+        for stored_bucket, object_name in list(self.objects):
+            if stored_bucket == bucket_name and object_name.startswith(prefix):
+                yield type("MinioObject", (), {"object_name": object_name})()
+
+    def remove_object(self, bucket_name, object_name):
+        self.objects.pop((bucket_name, object_name), None)
+
 
 class FakeMinioObject:
     def __init__(self, data):
@@ -117,3 +125,35 @@ def test_object_storage_reads_uploaded_asset_from_minio_client():
     content = storage.read_object("uploads/user-1/sprite.png")
 
     assert content == b"sprite-bytes"
+
+
+def test_object_storage_delete_prefix_removes_local_bundle_objects():
+    storage = ObjectStorage()
+    storage.put_object("games/game-1/index.html", b"game-1", "text/html")
+    storage.put_object("games/game-1/cover.svg", b"cover", "image/svg+xml")
+    storage.put_object("games/game-2/index.html", b"game-2", "text/html")
+
+    storage.delete_prefix("games/game-1/")
+
+    assert storage.read_object("games/game-1/index.html") is None
+    assert storage.read_object("games/game-1/cover.svg") is None
+    assert storage.read_object("games/game-2/index.html") == b"game-2"
+
+
+def test_object_storage_delete_prefix_removes_minio_bundle_objects():
+    minio_client = FakeMinioClient()
+    storage = ObjectStorage(
+        bucket="real-bucket",
+        provider="minio",
+        public_base_url="https://cdn.example.com/real-bucket",
+        minio_client=minio_client,
+    )
+    storage.put_object("games/game-1/index.html", b"game-1", "text/html")
+    storage.put_object("games/game-1/cover.svg", b"cover", "image/svg+xml")
+    storage.put_object("games/game-2/index.html", b"game-2", "text/html")
+
+    storage.delete_prefix("games/game-1/")
+
+    assert ("real-bucket", "games/game-1/index.html") not in minio_client.objects
+    assert ("real-bucket", "games/game-1/cover.svg") not in minio_client.objects
+    assert minio_client.objects[("real-bucket", "games/game-2/index.html")] == b"game-2"

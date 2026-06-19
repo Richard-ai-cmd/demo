@@ -1,22 +1,53 @@
 import { Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { GameListItem, listGames } from "../api/games";
+import { useEffect, useState } from "react";
+import { getErrorMessage } from "../api/errors";
+import { GameListItem, listGames, listTags, toggleFavorite } from "../api/games";
 import { GameCard } from "../components/GameCard";
 
 export function HomePage() {
   const [games, setGames] = useState<GameListItem[]>([]);
   const [q, setQ] = useState("");
   const [tag, setTag] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  useEffect(() => {
+    listTags()
+      .then((result) => setTags(result.items))
+      .catch(() => setTags([]));
+  }, []);
 
   useEffect(() => {
     setLoading(true);
+    setError("");
     listGames({ q, tag })
       .then((result) => setGames(result.items))
+      .catch((error) => {
+        setGames([]);
+        setError(getErrorMessage(error, "Failed to load games."));
+      })
       .finally(() => setLoading(false));
   }, [q, tag]);
 
-  const tags = useMemo(() => Array.from(new Set(games.flatMap((game) => game.tags))), [games]);
+  async function onFavorite(game: GameListItem) {
+    setActionError("");
+    try {
+      const result = await toggleFavorite(game.id);
+      setGames((current) => current.map((item) => {
+        if (item.id !== game.id) return item;
+        const delta = result.favorited === item.favorited ? 0 : result.favorited ? 1 : -1;
+        return {
+          ...item,
+          favorited: result.favorited,
+          favorite_count: Math.max(0, item.favorite_count + delta)
+        };
+      }));
+    } catch (error) {
+      setActionError(getErrorMessage(error, "Log in to save games."));
+    }
+  }
 
   return (
     <main className="page home-page">
@@ -43,8 +74,10 @@ export function HomePage() {
         </div>
       </section>
 
-      {loading ? <p className="muted">Loading games...</p> : <section className="game-grid">{games.map((game) => <GameCard key={game.id} game={game} />)}</section>}
-      {!loading && games.length === 0 && <p className="empty-state">No games match this filter.</p>}
+      {error && <p role="alert" className="error-banner">{error}</p>}
+      {actionError && <p role="alert" className="error-banner">{actionError}</p>}
+      {loading ? <p className="muted">Loading games...</p> : <section className="game-grid">{games.map((game) => <GameCard key={game.id} game={game} onFavorite={onFavorite} />)}</section>}
+      {!loading && !error && games.length === 0 && <p className="empty-state">No games match this filter.</p>}
     </main>
   );
 }

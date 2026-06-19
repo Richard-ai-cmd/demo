@@ -11,6 +11,10 @@ export function LoginPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (!email.trim() || !password.trim()) {
+      setError("Email and password are required.");
+      return;
+    }
     try {
       const token = await login(email, password);
       localStorage.setItem("access_token", token.access_token);
