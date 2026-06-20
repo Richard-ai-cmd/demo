@@ -2,6 +2,20 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { vi } from "vitest";
 import { App } from "../App";
 
+const originalScrollIntoView = Element.prototype.scrollIntoView;
+
+function mockScrollIntoView() {
+  const scrolledElements: Element[] = [];
+  const scrollIntoView = vi.fn(function (this: Element) {
+    scrolledElements.push(this);
+  });
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    configurable: true,
+    value: scrollIntoView
+  });
+  return { scrolledElements, scrollIntoView };
+}
+
 function taskResponse(overrides = {}) {
   return {
     id: "task-1",
@@ -179,6 +193,10 @@ afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
   vi.unstubAllGlobals();
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    configurable: true,
+    value: originalScrollIntoView
+  });
 });
 
 test("create page submits a prompt and displays succeeded task", async () => {
@@ -461,6 +479,54 @@ test("create page lays out task history as full-width rows", async () => {
   expect(historyList).toHaveClass("task-history-list");
   expect(taskButton).toHaveClass("task-history-card");
   expect(taskButton.closest("div")).toHaveClass("task-history-item");
+});
+
+test("create page scrolls to generation progress when opening a history task", async () => {
+  const { scrolledElements, scrollIntoView } = mockScrollIntoView();
+
+  history.pushState({}, "", "/create");
+  render(<App />);
+
+  await waitFor(() => expect(screen.getByText("older maze idea")).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: /open task older maze idea/i }));
+
+  await waitFor(() => expect(screen.getByText("Generation task")).toBeInTheDocument());
+  await waitFor(() => {
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(scrolledElements.some((element) => element.textContent?.includes("Generation task"))).toBe(true);
+  });
+});
+
+test("create page scrolls to generation form when regenerating a draft game", async () => {
+  const { scrolledElements, scrollIntoView } = mockScrollIntoView();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/api/generation-tasks")) {
+      return { ok: true, json: async () => ({ items: [] }) };
+    }
+    if (url.endsWith("/api/games/mine")) {
+      return {
+        ok: true,
+        json: async () => ({
+          items: [gameResponse({ status: "draft", source_prompt: "original prompt", tags: ["Puzzle"] })]
+        })
+      };
+    }
+    return { ok: true, json: async () => ({ items: [] }) };
+  }));
+
+  history.pushState({}, "", "/create");
+  render(<App />);
+
+  await waitFor(() => expect(screen.getByRole("button", { name: /regenerate maze runner/i })).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: /regenerate maze runner/i }));
+
+  expect(screen.getByLabelText("Title")).toHaveValue("Maze Runner");
+  expect(screen.getByLabelText("Prompt")).toHaveValue("original prompt");
+  await waitFor(() => {
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(scrolledElements.some((element) => element.classList.contains("create-form"))).toBe(true);
+  });
 });
 
 test("create page deletes a generation history item", async () => {

@@ -1,5 +1,5 @@
 import { Play, Radio, RefreshCcw, Trash2, Wand2 } from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { UploadedAsset, uploadAsset } from "../api/assets";
 import { getErrorMessage } from "../api/errors";
@@ -21,6 +21,17 @@ export function CreatePage() {
   const [assetUploadCount, setAssetUploadCount] = useState(0);
   const [error, setError] = useState("");
   const isUploadingAssets = assetUploadCount > 0;
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const taskProgressRef = useRef<HTMLDivElement | null>(null);
+  const shouldScrollToTaskProgress = useRef(false);
+
+  function scrollToElement(element: HTMLElement | null) {
+    window.requestAnimationFrame(() => {
+      if (typeof element?.scrollIntoView === "function") {
+        element.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  }
 
   useEffect(() => {
     let active = true;
@@ -76,7 +87,19 @@ export function CreatePage() {
     setPrompt(gameItem.source_prompt || gameItem.description);
     setTags(gameItem.tags.join(", "));
     setError("");
+    scrollToElement(formRef.current);
   }
+
+  function openHistoryTask(nextTask: GenerationTask) {
+    shouldScrollToTaskProgress.current = true;
+    setTask(nextTask);
+  }
+
+  useEffect(() => {
+    if (!task || !shouldScrollToTaskProgress.current || !taskProgressRef.current) return;
+    shouldScrollToTaskProgress.current = false;
+    scrollToElement(taskProgressRef.current);
+  }, [task]);
 
   useEffect(() => {
     if (!task || task.id.startsWith("local-") || !["pending", "running"].includes(task.status)) return;
@@ -228,7 +251,7 @@ export function CreatePage() {
         <h1>Turn a game idea into a playable bundle.</h1>
         <p>For MVP delivery, the Agent chooses a stable template, writes bundle files, records metadata, and saves the result as a draft for manual publishing.</p>
       </section>
-      <form className="create-form" onSubmit={onSubmit}>
+      <form ref={formRef} className="create-form" onSubmit={onSubmit}>
         <label>Title<input aria-label="Title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Meteor Dodge" /></label>
         <label>Prompt<textarea aria-label="Prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="生成一个躲避陨石的小游戏..." /></label>
         <label>Tags<input aria-label="Tags" value={tags} onChange={(event) => setTags(event.target.value)} /></label>
@@ -242,7 +265,11 @@ export function CreatePage() {
         {error && <p role="alert" className="error-text">{error}</p>}
         <button className="primary-button" type="submit" disabled={isUploadingAssets}><Wand2 size={16} />Generate</button>
       </form>
-      {task && <TaskProgress task={task} onRetry={onRetry} />}
+      {task && (
+        <div ref={taskProgressRef} className="task-progress-anchor">
+          <TaskProgress task={task} onRetry={onRetry} />
+        </div>
+      )}
       <section className="history-panel game-management-panel" aria-label="Published games">
         <div className="history-heading">
           <div>
@@ -343,7 +370,7 @@ export function CreatePage() {
                     aria-label={`Open task ${item.prompt}`}
                     className="task-history-card"
                     type="button"
-                    onClick={() => setTask(item)}
+                    onClick={() => openHistoryTask(item)}
                   >
                     <span className="task-history-copy">
                       <span className="history-prompt">{item.prompt}</span>
